@@ -66,7 +66,7 @@ const createUser = async (req, res) => {
 
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find().select("-password");
+    const users = await User.find();
 
     res.status(200).json({
       success: true,
@@ -94,7 +94,7 @@ const updateUser = async (req, res) => {
 
     const user = await User.findByIdAndUpdate(id, updateData, {
       new: true,
-    }).select("-password");
+    });
 
     if (!user) {
       return res.status(404).json({
