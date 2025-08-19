@@ -1,4 +1,4 @@
-const User = require("../models/User");
+const { User } = require("../models");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -9,11 +9,14 @@ const register = async (req, res) => {
     if (!name || !email || !password || !gender || !role) {
       return res.status(400).json({
         success: false,
-        message: "Provide all required fields",
+        message: "All fields are required",
       });
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const existingUser = await User.findOne({
+      where: { email: email.toLowerCase().trim() },
+    });
+
     if (existingUser) {
       return res.status(400).json({
         success: false,
@@ -23,31 +26,38 @@ const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    const createdBy = req.user ? req.user.role : null;
+
     const user = await User.create({
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: hashedPassword,
-      gender: gender,
-      role: role,
+      gender,
+      role,
       image: req.file ? req.file.filename : null,
+      createdBy,
     });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "7d",
-    });
+    const token = jwt.sign(
+      { id: user.id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES || "7d" }
+    );
 
-    const userResponse = user.toObject();
+    const userResponse = { ...user.toJSON() };
     delete userResponse.password;
 
     res.status(201).json({
       success: true,
-      token: token,
+      message: "User registered successfully",
+      token,
       data: userResponse,
     });
   } catch (error) {
+    console.error("Registration error:", error);
     res.status(500).json({
       success: false,
-      error: "Registration failed",
+      message: "Registration failed",
     });
   }
 };
@@ -59,13 +69,13 @@ const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Provide email and password",
+        message: "Email and password are required",
       });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select(
-      "+password"
-    );
+    const user = await User.findOne({
+      where: { email: email.toLowerCase().trim() },
+    });
 
     if (!user) {
       return res.status(401).json({
@@ -75,7 +85,6 @@ const login = async (req, res) => {
     }
 
     const isValidPassword = await bcrypt.compare(password, user.password);
-
     if (!isValidPassword) {
       return res.status(401).json({
         success: false,
@@ -83,39 +92,52 @@ const login = async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "7d",
-    });
+    const token = jwt.sign(
+      { id: user.id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES || "7d" }
+    );
 
-    const userResponse = user.toObject();
+    const userResponse = { ...user.toJSON() };
     delete userResponse.password;
 
     res.status(200).json({
       success: true,
-      token: token,
+      message: "Login successful",
+      token,
       data: userResponse,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Login error:", error);
     res.status(500).json({
       success: false,
-      error: "Login failed",
+      message: "Login failed",
     });
   }
 };
 
 const getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    const user = await User.findByPk(req.user.id, {
+      attributes: { exclude: ["password"] },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
 
     res.status(200).json({
       success: true,
       data: user,
     });
   } catch (error) {
+    console.error("Get profile error:", error);
     res.status(500).json({
       success: false,
-      error: "Failed to get profile",
+      message: "Failed to get profile",
     });
   }
 };

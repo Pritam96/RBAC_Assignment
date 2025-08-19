@@ -1,7 +1,7 @@
 const path = require("path");
 const dotenv = require("dotenv");
 const express = require("express");
-const connectDB = require("./db/db");
+const { connectDB } = require("./db/db");
 const userRoutes = require("./routes/users");
 const taskRoutes = require("./routes/tasks");
 const authRoutes = require("./routes/auth");

@@ -1,40 +1,62 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const { sequelize } = require("../db/db");
 
-const TaskSchema = new mongoose.Schema(
+const Task = sequelize.define(
+  "Task",
   {
     name: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: {
+          msg: "Task name is required",
+        },
+      },
     },
     description: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.TEXT,
+      allowNull: false,
+      validate: {
+        notEmpty: {
+          msg: "Task description is required",
+        },
+      },
     },
     taskType: {
-      type: String,
-      required: true,
-      enum: ["a-task", "b-task", "c-task", "d-task", "e-task"],
+      type: DataTypes.JSON,
+      allowNull: false,
     },
     createdBy: {
-      type: String,
-      enum: ["super-admin", "admin", "manager"],
-      required: true,
+      type: DataTypes.ENUM("super-admin", "admin", "manager"),
+      allowNull: false,
+      validate: {
+        isIn: {
+          args: [["super-admin", "admin", "manager"]],
+          msg: "CreatedBy must be super-admin, admin, or manager",
+        },
+      },
     },
     startDate: {
-      type: Date,
-      required: true,
+      type: DataTypes.DATE,
+      allowNull: false,
     },
     endDate: {
-      type: Date,
-      required: true,
+      type: DataTypes.DATE,
+      allowNull: false,
+    },
+    userId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "users",
+        key: "id",
+      },
     },
   },
   {
     timestamps: true,
+    tableName: "tasks",
   }
 );
 
-const Task = mongoose.model("Task", TaskSchema);
 module.exports = Task;

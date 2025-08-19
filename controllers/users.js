@@ -1,4 +1,4 @@
-const User = require("../models/User");
+const { User } = require("../models");
 const bcrypt = require("bcryptjs");
 
 const createUser = async (req, res) => {
@@ -12,22 +12,8 @@ const createUser = async (req, res) => {
       });
     }
 
-    if (!["super-admin", "admin", "manager"].includes(role)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid role",
-      });
-    }
-
-    if (!["male", "female", "others"].includes(gender)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid gender",
-      });
-    }
-
     const existingUser = await User.findOne({
-      email: email.trim().toLowerCase(),
+      where: { email: email.trim().toLowerCase() },
     });
     if (existingUser) {
       return res.status(400).json({
@@ -36,8 +22,7 @@ const createUser = async (req, res) => {
       });
     }
 
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
       name: name.trim(),
@@ -49,7 +34,7 @@ const createUser = async (req, res) => {
       createdBy: req.user.role,
     });
 
-    const userResponse = user.toObject();
+    const userResponse = { ...user.toJSON() };
     delete userResponse.password;
 
     res.status(201).json({
@@ -57,25 +42,45 @@ const createUser = async (req, res) => {
       data: userResponse,
     });
   } catch (error) {
+    console.error("Create user error:", error);
+
+    if (error.name === "SequelizeValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.errors.map((err) => err.message).join(", "),
+      });
+    }
+
+    if (error.name === "SequelizeUniqueConstraintError") {
+      return res.status(400).json({
+        success: false,
+        message: "Email already exists",
+      });
+    }
+
     res.status(500).json({
       success: false,
-      error: "Create user failed",
+      message: "Create user failed",
     });
   }
 };
 
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find();
+    const users = await User.findAll({
+      attributes: { exclude: ["password"] },
+      order: [["createdAt", "DESC"]],
+    });
 
     res.status(200).json({
       success: true,
       data: users,
     });
   } catch (error) {
+    console.error("Get users error:", error);
     res.status(500).json({
       success: false,
-      error: "Fetch users failed",
+      message: "Fetch users failed",
     });
   }
 };
@@ -85,17 +90,7 @@ const updateUser = async (req, res) => {
     const { id } = req.params;
     const { name, email, gender, role } = req.body;
 
-    const updateData = {};
-    if (name) updateData.name = name.trim();
-    if (email) updateData.email = email.trim().toLowerCase();
-    if (gender) updateData.gender = gender;
-    if (role) updateData.role = role;
-    if (req.file) updateData.image = req.file.filename;
-
-    const user = await User.findByIdAndUpdate(id, updateData, {
-      new: true,
-    });
-
+    const user = await User.findByPk(id);
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -103,14 +98,36 @@ const updateUser = async (req, res) => {
       });
     }
 
+    const updateData = {};
+    if (name) updateData.name = name.trim();
+    if (email) updateData.email = email.trim().toLowerCase();
+    if (gender) updateData.gender = gender;
+    if (role) updateData.role = role;
+    if (req.file) updateData.image = req.file.filename;
+
+    await user.update(updateData);
+
+    const updatedUser = await User.findByPk(id, {
+      attributes: { exclude: ["password"] },
+    });
+
     res.status(200).json({
       success: true,
-      data: user,
+      data: updatedUser,
     });
   } catch (error) {
+    console.error("Update user error:", error);
+
+    if (error.name === "SequelizeValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.errors.map((err) => err.message).join(", "),
+      });
+    }
+
     res.status(500).json({
       success: false,
-      error: "Update user failed",
+      message: "Update user failed",
     });
   }
 };
@@ -119,8 +136,7 @@ const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const user = await User.findByIdAndDelete(id);
-
+    const user = await User.findByPk(id);
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -128,14 +144,17 @@ const deleteUser = async (req, res) => {
       });
     }
 
+    await user.destroy();
+
     res.status(200).json({
       success: true,
       message: "User deleted successfully",
     });
   } catch (error) {
+    console.error("Delete user error:", error);
     res.status(500).json({
       success: false,
-      error: "Delete user failed",
+      message: "Delete user failed",
     });
   }
 };

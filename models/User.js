@@ -1,48 +1,74 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const { sequelize } = require("../db/db");
 
-const UserSchema = new mongoose.Schema(
+const User = sequelize.define(
+  "User",
   {
     name: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.STRING,
+      allowNull: false,
+      validate: {
+        notEmpty: {
+          msg: "Name is required",
+        },
+      },
     },
     email: {
-      type: String,
-      required: true,
+      type: DataTypes.STRING,
+      allowNull: false,
       unique: true,
-      lowercase: true,
-      trim: true,
+      validate: {
+        isEmail: {
+          msg: "Please provide a valid email address",
+        },
+      },
+      set(value) {
+        this.setDataValue("email", value.toLowerCase().trim());
+      },
     },
     password: {
-      type: String,
-      required: true,
-      select: false,
+      type: DataTypes.STRING,
+      allowNull: false,
     },
     image: {
-      type: String,
-      default: null,
+      type: DataTypes.STRING,
+      allowNull: true,
     },
     gender: {
-      type: String,
-      required: true,
-      enum: ["male", "female", "others"],
+      type: DataTypes.ENUM("male", "female", "others"),
+      allowNull: false,
+      validate: {
+        isIn: {
+          args: [["male", "female", "others"]],
+          msg: "Gender must be male, female, or others",
+        },
+      },
     },
     role: {
-      type: String,
-      required: true,
-      enum: ["super-admin", "admin", "manager"],
+      type: DataTypes.ENUM("super-admin", "admin", "manager"),
+      allowNull: false,
+      validate: {
+        isIn: {
+          args: [["super-admin", "admin", "manager"]],
+          msg: "Role must be super-admin, admin, or manager",
+        },
+      },
     },
     createdBy: {
-      type: String,
-      enum: ["super-admin", "admin", "manager"],
-      default: null,
+      type: DataTypes.ENUM("super-admin", "admin", "manager"),
+      allowNull: true,
+      validate: {
+        isIn: {
+          args: [["super-admin", "admin", "manager"]],
+          msg: "CreatedBy must be super-admin, admin, or manager",
+        },
+      },
     },
   },
   {
     timestamps: true,
+    tableName: "users",
   }
 );
 
-const User = mongoose.model("User", UserSchema);
 module.exports = User;
